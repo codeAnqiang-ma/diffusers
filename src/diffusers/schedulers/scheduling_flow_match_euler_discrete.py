@@ -303,8 +303,9 @@ class FlowMatchEulerDiscreteScheduler(SchedulerMixin, ConfigMixin):
                 Determines the amount of shifting applied to sigmas when performing resolution-dependent timestep
                 shifting.
             timesteps (`list[float]`, *optional*):
-                Custom values for timesteps to be used for each diffusion step. If `None`, the timesteps are computed
-                automatically.
+                Custom values for timesteps to be used for each diffusion step. Preserved as-is when passed
+                together with `sigmas`; when passed alone, the timesteps are recomputed from the shifted sigmas
+                derived from them. If `None`, the timesteps are computed automatically.
         """
         if self.config.use_dynamic_shifting and mu is None:
             raise ValueError("`mu` must be passed when `use_dynamic_shifting` is set to be `True`")
@@ -327,6 +328,11 @@ class FlowMatchEulerDiscreteScheduler(SchedulerMixin, ConfigMixin):
 
         # 1. Prepare default sigmas
         is_timesteps_provided = timesteps is not None
+        # Explicit `timesteps` are preserved only when paired `sigmas` are passed as well (e.g. the
+        # CogView4/GLM-Image pipelines pass integer conditioning labels with a matching sigma grid).
+        # When `timesteps` are passed alone, they are recomputed from the shifted sigmas derived from
+        # them, so the conditioning labels match the actual noise levels (see #14011 / #14013).
+        keep_explicit_timesteps = is_timesteps_provided and sigmas is not None
 
         if is_timesteps_provided:
             timesteps = np.array(timesteps).astype(np.float32)
@@ -364,7 +370,10 @@ class FlowMatchEulerDiscreteScheduler(SchedulerMixin, ConfigMixin):
 
         # 5. Convert sigmas and timesteps to tensors and move to specified device
         sigmas = torch.from_numpy(sigmas).to(dtype=torch.float32, device=device)
-        timesteps = sigmas * self.config.num_train_timesteps
+        if keep_explicit_timesteps:
+            timesteps = torch.from_numpy(timesteps).to(dtype=torch.float32, device=device)
+        else:
+            timesteps = sigmas * self.config.num_train_timesteps
 
         # 6. Append the terminal sigma value.
         #    If a model requires inverted sigma schedule for denoising but timesteps without inversion, the
