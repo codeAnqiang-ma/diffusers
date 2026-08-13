@@ -165,3 +165,11 @@ class TestVideoProcessor:
                 (self.to_np(input) * 255.0).round().astype("uint8") if output_type == "pil" else self.to_np(input)
             )
             assert np.abs(input_np - out_np).max() < 1e-6, f"Decoded output does not match input for {output_type=}"
+
+    def test_resize_and_crop_tensor(self):
+        # int() used to truncate the float ratio round trip one pixel short of the requested size
+        # (int(896 * (488 / 896)) == 487), shrinking the crop and making the final reshape raise
+        # a RuntimeError: https://github.com/huggingface/diffusers/issues/8911
+        video = torch.rand(1, 3, 5, 448, 896)
+        out = VideoProcessor.resize_and_crop_tensor(video, new_width=488, new_height=128)
+        assert out.shape == (1, 3, 5, 128, 488)

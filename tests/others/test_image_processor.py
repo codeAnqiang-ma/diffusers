@@ -17,7 +17,7 @@ import numpy as np
 import PIL.Image
 import torch
 
-from diffusers.image_processor import VaeImageProcessor
+from diffusers.image_processor import PixArtImageProcessor, VaeImageProcessor
 
 
 class TestImageProcessor:
@@ -306,3 +306,11 @@ class TestImageProcessor:
         assert out_np.shape == exp_np_shape, (
             f"resized image output shape '{out_np.shape}' didn't match expected shape '{exp_np_shape}'."
         )
+
+    def test_pixart_image_processor_resize_and_crop_tensor(self):
+        # int() used to truncate the float ratio round trip one pixel short of the requested size
+        # (int(832 * (960 / 832)) == 959), making the center-crop start negative and silently
+        # returning a 1-pixel slice: https://github.com/huggingface/diffusers/issues/8911
+        image = torch.rand(1, 3, 832, 1152)
+        out = PixArtImageProcessor.resize_and_crop_tensor(image, new_width=1280, new_height=960)
+        assert out.shape == (1, 3, 960, 1280)
