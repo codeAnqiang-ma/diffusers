@@ -296,6 +296,20 @@ class TestConfig:
         # Nevertheless "e" should still be correctly loaded to [1, 3] from SampleObject2 instead of defaulting to [1, 5]
         assert new_config_2.config.e == [1, 3]
 
+    def test_use_default_values_positional_args(self):
+        # an argument passed positionally is explicitly provided by the caller, so it must not be
+        # marked in `_use_default_values` (only parameters that actually fell back to their
+        # `__init__` defaults belong there): https://github.com/huggingface/diffusers/issues/14460
+        obj = SampleObject(3)
+
+        assert obj.config.a == 3
+        assert set(obj.config._use_default_values) == {"b", "c", "d", "e"}
+
+        # a `from_config` round trip must keep the explicitly-passed value,
+        # exactly like the equivalent keyword call `SampleObject(a=3)`
+        new_obj = SampleObject.from_config(obj.config)
+        assert new_obj.config.a == 3
+
     def test_check_path_types(self):
         # Verify that we get a string returned from a WindowsPath or PosixPath (depending on system)
         config = SampleObjectPaths()

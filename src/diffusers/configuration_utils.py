@@ -721,9 +721,12 @@ def register_to_config(init):
             }
         )
 
-        # Take note of the parameters that were not present in the loaded config
-        if len(set(new_kwargs.keys()) - set(init_kwargs)) > 0:
-            new_kwargs["_use_default_values"] = list(set(new_kwargs.keys()) - set(init_kwargs))
+        # Take note of the parameters that were not provided by the caller (neither positionally nor by
+        # keyword), so their default `__init__` values were used
+        positional_names = list(parameters.keys())[: len(args)]
+        used_default_values = set(new_kwargs.keys()) - set(init_kwargs) - set(positional_names)
+        if len(used_default_values) > 0:
+            new_kwargs["_use_default_values"] = list(used_default_values)
 
         new_kwargs = {**config_init_kwargs, **new_kwargs}
         getattr(self, "register_to_config")(**new_kwargs)
